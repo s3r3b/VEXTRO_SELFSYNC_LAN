@@ -2,12 +2,18 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net"
 	"time"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
+
+// UserSettings definiuje personalizacyjne ustawienia tematu
+type UserSettings struct {
+	ThemeMode string `json:"themeMode"`
+}
 
 // App struct
 type App struct {
@@ -170,6 +176,42 @@ func (a *App) SelectAndSendFile(targetID string) string {
 	conn.Write([]byte(payload))
 
 	conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+	buffer := make([]byte, 1024)
+	n, err := conn.Read(buffer)
+	if err != nil {
+		return "ERROR_READ"
+	}
+	return string(buffer[:n])
+}
+
+func (a *App) GetThemeSettings() string {
+	conn, err := net.DialTimeout("tcp", "127.0.0.1:53535", 2*time.Second)
+	if err != nil {
+		return `{"themeMode":"static-minimal"}`
+	}
+	defer conn.Close()
+
+	conn.Write([]byte("IPC_GET_THEME"))
+	conn.SetReadDeadline(time.Now().Add(2 * time.Second))
+	buffer := make([]byte, 1024)
+	n, err := conn.Read(buffer)
+	if err != nil {
+		return `{"themeMode":"static-minimal"}`
+	}
+	return string(buffer[:n])
+}
+
+func (a *App) SaveThemeSettings(themeMode string) string {
+	conn, err := net.DialTimeout("tcp", "127.0.0.1:53535", 2*time.Second)
+	if err != nil {
+		return "ERROR_DIAL"
+	}
+	defer conn.Close()
+
+	payload := fmt.Sprintf("IPC_SET_THEME:%s", themeMode)
+	conn.Write([]byte(payload))
+
+	conn.SetReadDeadline(time.Now().Add(2 * time.Second))
 	buffer := make([]byte, 1024)
 	n, err := conn.Read(buffer)
 	if err != nil {

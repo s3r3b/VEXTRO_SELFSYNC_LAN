@@ -149,6 +149,28 @@ func handleConnection(conn net.Conn) {
 		return
 	}
 
+	if cmd == "IPC_GET_THEME" {
+		settings, err := GetThemeSettings()
+		if err != nil {
+			conn.Write([]byte(`{"themeMode":"static-minimal"}`))
+			return
+		}
+		jsonData, _ := json.Marshal(settings)
+		conn.Write(jsonData)
+		return
+	}
+
+	if strings.HasPrefix(cmd, "IPC_SET_THEME:") {
+		themeMode := strings.TrimPrefix(cmd, "IPC_SET_THEME:")
+		err := SaveThemeSettings(themeMode)
+		if err != nil {
+			conn.Write([]byte("ERROR:" + err.Error()))
+		} else {
+			conn.Write([]byte("OK"))
+		}
+		return
+	}
+
 	// [ZMODYFIKOWANE] Odbieranie P2P - dodano powiadomienie
 	if strings.HasPrefix(cmd, "P2P_RELAY_MSG:") {
 		data := strings.TrimPrefix(cmd, "P2P_RELAY_MSG:")

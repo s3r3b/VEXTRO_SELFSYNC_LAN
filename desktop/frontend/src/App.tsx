@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { GetChatHistory, SendChatMessage, GetSystemStatus, GetActiveNodes, SelectAndSendFile, SetIdentity, SaveDevice, GetSavedDevices } from '../wailsjs/go/main/App';
+import { GetChatHistory, SendChatMessage, GetSystemStatus, GetActiveNodes, SelectAndSendFile, SetIdentity, SaveDevice, GetSavedDevices, GetThemeSettings, SaveThemeSettings } from '../wailsjs/go/main/App';
 import { Monitor, Laptop, Smartphone, Tablet, Settings, Star, AlertCircle, Apple, Paperclip, X } from 'lucide-react';
 
 interface ChatMessage { timestamp: string; senderId: string; content: string; }
@@ -50,6 +50,7 @@ function App() {
     const [autoAccept, setAutoAccept] = useState(false);
     const [muteNotifications, setMuteNotifications] = useState(false);
     const [rgbMode, setRgbMode] = useState(true);
+    const [themeMode, setThemeMode] = useState("static-minimal");
 
     const fetchData = async () => {
         try {
@@ -94,6 +95,21 @@ function App() {
         chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
     }, [messages]);
 
+    useEffect(() => {
+        const loadTheme = async () => {
+            try {
+                const themeStr = await GetThemeSettings();
+                if (themeStr.startsWith("{")) {
+                    const themeData = JSON.parse(themeStr);
+                    setThemeMode(themeData.themeMode || "static-minimal");
+                }
+            } catch (e) {
+                console.error("Theme load error", e);
+            }
+        };
+        loadTheme();
+    }, []);
+
     const handleSendMsg = async () => {
         if (!input.trim() || systemState !== "READY") return;
         await SendChatMessage(input);
@@ -133,6 +149,15 @@ function App() {
         }
     };
 
+    const handleThemeModeChange = async (mode: string) => {
+        setThemeMode(mode);
+        const res = await SaveThemeSettings(mode);
+        if (res !== "OK") {
+            console.error("Theme save error:", res);
+            alert(`Błąd zapisu tematu: ${res}`);
+        }
+    };
+
     const isSetupRequired = systemState === "SETUP_REQUIRED" || systemState === "LOADING";
 
     return (
@@ -140,7 +165,7 @@ function App() {
             {/* RADAR / PANEL BOCZNY */}
             <div style={{ width: '280px', borderRight: '1px solid #222', backgroundColor: '#16161a', display: 'flex', flexDirection: 'column', zIndex: 10 }}>
                 <div style={{ padding: '20px', borderBottom: '1px solid #222', position: 'relative' }}>
-                    <h2 className={rgbMode ? "animate-rgb-cycle" : ""} style={{ margin: 0, fontSize: '18px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: rgbMode ? 'transparent' : '#00ffcc' }}>
+                    <h2 className={rgbMode ? `animate-${themeMode === 'cyber-wave' ? 'cyber-wave' : themeMode === 'neon-pulse' ? 'neon-pulse' : themeMode === 'overdrive-glitch' ? 'overdrive-glitch' : 'rgb-cycle'}` : ""} style={{ margin: 0, fontSize: '18px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: rgbMode ? 'transparent' : '#00ffcc' }}>
                         <span>VEXTRO SELF SYNC LAN</span>
                         <Settings size={18} color="#aaa" style={{ cursor: 'pointer' }} onClick={() => setShowSettings(!showSettings)} />
                     </h2>
@@ -319,7 +344,7 @@ function App() {
                         {/* 2. Transfer i System (Glass Card) */}
                         <div className="glass-card" style={{ opacity: isSetupRequired ? 0.5 : 1, pointerEvents: isSetupRequired ? 'none' : 'auto' }}>
                             <h3 style={{ margin: '0 0 15px 0', color: '#fff', fontSize: '15px' }}>2. Transfer i System</h3>
-                            
+
                             <div style={{ marginBottom: '15px' }}>
                                 <label style={{ display: 'block', marginBottom: '6px', fontSize: '12px', color: '#aaa' }}>Ścieżka pobierania (Download Path)</label>
                                 <div style={{ display: 'flex', gap: '10px' }}>
@@ -362,9 +387,64 @@ function App() {
                             </div>
                         </div>
 
-                        {/* 3. Strefa Zagrożenia (Glass Card) */}
+                        {/* 3. Personalizacja RGB (Glass Card) */}
+                        <div className="glass-card" style={{ opacity: isSetupRequired ? 0.5 : 1, pointerEvents: isSetupRequired ? 'none' : 'auto' }}>
+                            <h3 style={{ margin: '0 0 15px 0', color: '#fff', fontSize: '15px' }}>3. Personalizacja RGB</h3>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                                {[
+                                    { value: 'static-minimal', label: 'Static Minimal', color: '#00ffcc', desc: 'Czysty, minimalistyczny wygląd' },
+                                    { value: 'cyber-wave', label: 'Cyber Wave', color: '#00ffff', desc: 'Falista animacja z głęboką głębią' },
+                                    { value: 'neon-pulse', label: 'Neon Pulse', color: '#ff00ff', desc: 'Pulsujący neon w magenta' },
+                                    { value: 'overdrive-glitch', label: 'Overdrive Glitch', color: '#ff0080', desc: 'Chaotycna, glitch\'owa aberracja' }
+                                ].map(mode => (
+                                    <div
+                                        key={mode.value}
+                                        onClick={() => handleThemeModeChange(mode.value)}
+                                        style={{
+                                            padding: '12px',
+                                            borderRadius: '8px',
+                                            border: themeMode === mode.value ? `2px solid ${mode.color}` : '1px solid #444',
+                                            backgroundColor: themeMode === mode.value ? 'rgba(30, 30, 36, 0.6)' : 'rgba(30, 30, 36, 0.3)',
+                                            cursor: 'pointer',
+                                            transition: 'all 0.2s',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            gap: '12px'
+                                        }}
+                                        onMouseOver={(e) => {
+                                            e.currentTarget.style.backgroundColor = 'rgba(30, 30, 36, 0.5)';
+                                            e.currentTarget.style.borderColor = mode.color;
+                                        }}
+                                        onMouseOut={(e) => {
+                                            e.currentTarget.style.backgroundColor = themeMode === mode.value ? 'rgba(30, 30, 36, 0.6)' : 'rgba(30, 30, 36, 0.3)';
+                                            e.currentTarget.style.borderColor = themeMode === mode.value ? mode.color : '#444';
+                                        }}
+                                    >
+                                        <div style={{
+                                            width: '16px',
+                                            height: '16px',
+                                            borderRadius: '50%',
+                                            border: `2px solid ${mode.color}`,
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            backgroundColor: themeMode === mode.value ? mode.color : 'transparent',
+                                            flexShrink: 0
+                                        }}>
+                                            {themeMode === mode.value && <div style={{ width: '4px', height: '4px', backgroundColor: '#000', borderRadius: '50%' }} />}
+                                        </div>
+                                        <div>
+                                            <div style={{ color: mode.color, fontSize: '13px', fontWeight: 'bold' }}>{mode.label}</div>
+                                            <div style={{ color: '#888', fontSize: '11px' }}>{mode.desc}</div>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+
+                        {/* 4. Strefa Zagrożenia (Glass Card) */}
                         <div className="glass-card" style={{ borderColor: 'rgba(255, 68, 68, 0.3)', opacity: isSetupRequired ? 0.5 : 1, pointerEvents: isSetupRequired ? 'none' : 'auto', marginBottom: 0 }}>
-                            <h3 style={{ margin: '0 0 15px 0', color: '#ff4444', fontSize: '15px' }}>3. Strefa Zagrożenia</h3>
+                            <h3 style={{ margin: '0 0 15px 0', color: '#ff4444', fontSize: '15px' }}>4. Strefa Zagrożenia</h3>
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                 <div style={{ color: '#aaa', fontSize: '12px', flex: 1, paddingRight: '15px' }}>Trwale usuwa całą historię czatu z sieci LAN na tym węźle.</div>
                                 <button onClick={() => { if(window.confirm("Na pewno usunąć czat?")) alert("W etapie 5: Wysłanie IPC czyszczącego czat!"); }} style={{

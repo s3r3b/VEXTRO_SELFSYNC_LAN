@@ -91,4 +91,75 @@
     transform: translateX(18px);
     background-color: #000;
   }
+
+  @keyframes cyber-wave {
+    0% {
+      background-position: 0% 50%;
+      text-shadow: 0 0 10px #00ffff, 0 0 20px #0099ff;
+    }
+    50% {
+      background-position: 100% 50%;
+      text-shadow: 0 0 20px #00ffff, 0 0 40px #0099ff;
+    }
+    100% {
+      background-position: 0% 50%;
+      text-shadow: 0 0 10px #00ffff, 0 0 20px #0099ff;
+    }
+  }
+
+  .animate-cyber-wave {
+    background: linear-gradient(-45deg, #00ffff, #0099ff, #00ffff);
+    background-size: 300% 300%;
+    animation: cyber-wave 4s ease infinite;
+  }
+
+  @keyframes neon-pulse {
+    0% {
+      text-shadow: 0 0 5px #ff00ff, 0 0 10px #ff00ff;
+      opacity: 0.8;
+    }
+    50% {
+      text-shadow: 0 0 15px #ff00ff, 0 0 30px #ff00ff, 0 0 45px #ff00ff;
+      opacity: 1;
+    }
+    100% {
+      text-shadow: 0 0 5px #ff00ff, 0 0 10px #ff00ff;
+      opacity: 0.8;
+    }
+  }
+
+  .animate-neon-pulse {
+    animation: neon-pulse 2s ease-in-out infinite;
+  }
+
+  @keyframes overdrive-glitch {
+    0% {
+      text-shadow: 2px 2px 0px #ff0080, -2px -2px 0px #00ffff;
+      transform: translate(0);
+    }
+    20% {
+      text-shadow: -2px 2px 0px #ff0080, 2px -2px 0px #00ffff;
+      transform: translate(-2px, 2px);
+    }
+    40% {
+      text-shadow: 2px -2px 0px #ff0080, -2px 2px 0px #00ffff;
+      transform: translate(2px, -2px);
+    }
+    60% {
+      text-shadow: -2px -2px 0px #ff0080, 2px 2px 0px #00ffff;
+      transform: translate(-2px, -2px);
+    }
+    80% {
+      text-shadow: 2px 2px 0px #ff0080, -2px -2px 0px #00ffff;
+      transform: translate(2px, 2px);
+    }
+    100% {
+      text-shadow: 2px 2px 0px #ff0080, -2px -2px 0px #00ffff;
+      transform: translate(0);
+    }
+  }
+
+  .animate-overdrive-glitch {
+    animation: overdrive-glitch 0.4s ease-in-out infinite;
+  }
 }

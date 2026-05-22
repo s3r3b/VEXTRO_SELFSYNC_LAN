@@ -9,7 +9,11 @@ export function GetSavedDevices():Promise<string>;
 
 export function GetSystemStatus():Promise<string>;
 
+export function GetThemeSettings():Promise<string>;
+
 export function SaveDevice(arg1:string,arg2:string):Promise<string>;
+
+export function SaveThemeSettings(arg1:string):Promise<string>;
 
 export function SelectAndSendFile(arg1:string):Promise<string>;
 

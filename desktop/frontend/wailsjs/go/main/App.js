@@ -18,8 +18,16 @@ export function GetSystemStatus() {
   return window['go']['main']['App']['GetSystemStatus']();
 }
 
+export function GetThemeSettings() {
+  return window['go']['main']['App']['GetThemeSettings']();
+}
+
 export function SaveDevice(arg1, arg2) {
   return window['go']['main']['App']['SaveDevice'](arg1, arg2);
+}
+
+export function SaveThemeSettings(arg1) {
+  return window['go']['main']['App']['SaveThemeSettings'](arg1);
 }
 
 export function SelectAndSendFile(arg1) {
