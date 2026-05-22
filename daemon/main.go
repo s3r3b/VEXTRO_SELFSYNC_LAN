@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"net"
 	"os"
@@ -58,12 +59,55 @@ func handleConnection(conn net.Conn) {
 	cmd := strings.TrimSpace(string(buffer[:n]))
 
 	if cmd == "IPC_GET_STATUS" {
-		conn.Write([]byte(LocalDeviceID))
+		statusData := map[string]string{
+			"state": SystemState,
+			"id":    LocalDeviceID,
+			"type":  LocalDeviceType,
+		}
+		jsonData, _ := json.Marshal(statusData)
+		conn.Write(jsonData)
+		return
+	}
+
+	if strings.HasPrefix(cmd, "IPC_SET_DEVICE:") {
+		data := strings.TrimPrefix(cmd, "IPC_SET_DEVICE:")
+		parts := strings.SplitN(data, "|", 2)
+		if len(parts) == 2 {
+			err := SetIdentity(parts[0], parts[1])
+			if err != nil {
+				conn.Write([]byte("ERROR:" + err.Error()))
+			} else {
+				conn.Write([]byte("OK"))
+			}
+		} else {
+			conn.Write([]byte("ERROR_MALFORMED"))
+		}
 		return
 	}
 
 	if cmd == "IPC_GET_NODES" {
 		conn.Write([]byte(GetActiveNodesJSON()))
+		return
+	}
+
+	if cmd == "IPC_GET_SAVED_DEVICES" {
+		conn.Write([]byte(GetSavedDevicesJSON()))
+		return
+	}
+
+	if strings.HasPrefix(cmd, "IPC_SAVE_DEVICE:") {
+		data := strings.TrimPrefix(cmd, "IPC_SAVE_DEVICE:")
+		parts := strings.SplitN(data, "|", 2)
+		if len(parts) == 2 {
+			err := SaveDevice(parts[0], parts[1])
+			if err != nil {
+				conn.Write([]byte("ERROR:" + err.Error()))
+			} else {
+				conn.Write([]byte("OK"))
+			}
+		} else {
+			conn.Write([]byte("ERROR_MALFORMED"))
+		}
 		return
 	}
 
@@ -74,6 +118,10 @@ func handleConnection(conn net.Conn) {
 
 	if strings.HasPrefix(cmd, "IPC_SEND_MSG:") {
 		msgContent := strings.TrimPrefix(cmd, "IPC_SEND_MSG:")
+		if SystemState != StateReady {
+			conn.Write([]byte("ERROR_NOT_READY"))
+			return
+		}
 		AppendChatMessage(LocalDeviceID, msgContent)
 		go BroadcastMessage(LocalDeviceID, msgContent)
 		conn.Write([]byte("OK"))
@@ -81,6 +129,10 @@ func handleConnection(conn net.Conn) {
 	}
 
 	if strings.HasPrefix(cmd, "IPC_SEND_FILE:") {
+		if SystemState != StateReady {
+			conn.Write([]byte("ERROR_NOT_READY"))
+			return
+		}
 		data := strings.TrimPrefix(cmd, "IPC_SEND_FILE:")
 		parts := strings.SplitN(data, "|", 2)
 		if len(parts) == 2 {

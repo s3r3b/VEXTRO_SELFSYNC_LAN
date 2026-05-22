@@ -1,11 +1,10 @@
 package main
 
 import (
-	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net"
+	"strings"
 	"sync"
 	"time"
 
@@ -14,60 +13,95 @@ import (
 
 const mDNSIPv4 = "224.0.0.251:5353"
 
+const (
+	StateSetupRequired = "SETUP_REQUIRED"
+	StateReady         = "READY"
+)
+
 type NodeInfo struct {
-	DeviceID string `json:"device_id"`
-	Status   string `json:"status"`
-	Port     string `json:"port"`
-	IP       string `json:"ip"`
-	LastSeen int64  `json:"last_seen"`
+	DeviceID   string `json:"device_id"`   // To jest teraz "Nazwa" urządzenia
+	DeviceType string `json:"device_type"` // Wymagany typ np. pc-windows
+	Status     string `json:"status"`
+	Port       string `json:"port"`
+	IP         string `json:"ip"`
+	LastSeen   int64  `json:"last_seen"`
 }
 
 var (
-	LocalDeviceID string
-	ActiveNodes   = make(map[string]NodeInfo)
-	nodesMutex    sync.RWMutex
+	SystemState     = StateSetupRequired
+	LocalDeviceID   string // Przechowuje Nazwę urządzenia (dla kompatybilności zachowano starą nazwę zmiennej)
+	LocalDeviceType string
+	ActiveNodes     = make(map[string]NodeInfo)
+	nodesMutex      sync.RWMutex
 )
 
 // InitDiscovery inicjalizuje identyfikację urządzenia i uruchamia usługi mDNS w tle
 func InitDiscovery() {
-	LocalDeviceID = getOrGenerateDeviceID()
-	fmt.Printf("[VEXTRO DISCOVERY] Local DeviceID: %s\n", LocalDeviceID)
+	InitIdentity()
 
-	go startMDNSBroadcaster()
 	go startMDNSListener()
+	go startMDNSBroadcaster()
 }
 
-func getOrGenerateDeviceID() string {
-	var devID string
+func InitIdentity() {
 	err := DB.View(func(txn *badger.Txn) error {
-		item, err := txn.Get([]byte("system_device_id"))
+		itemID, err := txn.Get([]byte("system_device_id"))
 		if err != nil {
 			return err
 		}
-		valCopy, err := item.ValueCopy(nil)
+		valID, err := itemID.ValueCopy(nil)
 		if err != nil {
 			return err
 		}
-		devID = string(valCopy)
+		
+		itemType, err := txn.Get([]byte("system_device_type"))
+		if err != nil {
+			return err
+		}
+		valType, err := itemType.ValueCopy(nil)
+		if err != nil {
+			return err
+		}
+
+		LocalDeviceID = string(valID)
+		LocalDeviceType = string(valType)
 		return nil
 	})
 
-	if err == badger.ErrKeyNotFound || devID == "" {
-		bytes := make([]byte, 4)
-		rand.Read(bytes)
-		devID = "VXT-" + hex.EncodeToString(bytes)
-
-		err = DB.Update(func(txn *badger.Txn) error {
-			return txn.Set([]byte("system_device_id"), []byte(devID))
-		})
-
-		if err != nil {
-			fmt.Printf("[FATAL] Błąd zapisu DeviceID do BadgerDB: %v\n", err)
-		} else {
-			fmt.Println("[VEXTRO DISCOVERY] Wygenerowano i zapisano nowy DeviceID.")
-		}
+	if err == badger.ErrKeyNotFound || LocalDeviceID == "" || LocalDeviceType == "" {
+		SystemState = StateSetupRequired
+		fmt.Println("[VEXTRO DISCOVERY] Oczekiwanie na konfigurację tożsamości (SETUP_REQUIRED).")
+	} else {
+		SystemState = StateReady
+		fmt.Printf("[VEXTRO DISCOVERY] Załadowano tożsamość: %s (%s)\n", LocalDeviceID, LocalDeviceType)
 	}
-	return devID
+}
+
+// SetIdentity zapisuje jednorazowo tożsamość urządzenia
+func SetIdentity(name, devType string) error {
+	if SystemState == StateReady {
+		return fmt.Errorf("tożsamość już istnieje, edycja zablokowana (write-lock)")
+	}
+
+	err := DB.Update(func(txn *badger.Txn) error {
+		if err := txn.Set([]byte("system_device_id"), []byte(name)); err != nil {
+			return err
+		}
+		if err := txn.Set([]byte("system_device_type"), []byte(devType)); err != nil {
+			return err
+		}
+		return nil
+	})
+
+	if err != nil {
+		return err
+	}
+
+	LocalDeviceID = name
+	LocalDeviceType = devType
+	SystemState = StateReady
+	fmt.Printf("[VEXTRO DISCOVERY] Zapisano nową tożsamość: %s (%s)\n", LocalDeviceID, LocalDeviceType)
+	return nil
 }
 
 func startMDNSBroadcaster() {
@@ -84,20 +118,20 @@ func startMDNSBroadcaster() {
 	}
 	defer conn.Close()
 
-	info := NodeInfo{
-		DeviceID: LocalDeviceID,
-		Status:   "online",
-		Port:     DefaultPort,
-	}
-
 	for {
-		// Aktualizujemy payload za każdym razem, aby mieć świeży timestamp (choć nie używamy go w nadajniku)
-		payload, _ := json.Marshal(info)
-		_, err := conn.Write(payload)
-		if err != nil {
-			fmt.Printf("[VEXTRO DISCOVERY] Błąd nadawania mDNS: %v\n", err)
+		if SystemState == StateReady {
+			info := NodeInfo{
+				DeviceID:   LocalDeviceID,
+				DeviceType: LocalDeviceType,
+				Status:     "online",
+				Port:       DefaultPort,
+			}
+			payload, _ := json.Marshal(info)
+			_, err := conn.Write(payload)
+			if err != nil {
+				fmt.Printf("[VEXTRO DISCOVERY] Błąd nadawania mDNS: %v\n", err)
+			}
 		}
-		// Puls mDNS co 5 sekund
 		time.Sleep(5 * time.Second)
 	}
 }
@@ -127,24 +161,34 @@ func startMDNSListener() {
 
 		var receivedNode NodeInfo
 		if err := json.Unmarshal(buffer[:n], &receivedNode); err == nil {
-			if receivedNode.DeviceID != LocalDeviceID {
-				receivedNode.IP = src.IP.String()
-				receivedNode.LastSeen = time.Now().Unix()
+			// Możemy odbierać od innych niezależnie od tego, czy my jesteśmy READY, 
+			// ale lepiej zignorować jeśli to my sami wysłaliśmy (porównanie ID jest wystarczające, 
+			// ale co jeśli nie mamy jeszcze ID?)
+			if SystemState == StateReady && receivedNode.DeviceID == LocalDeviceID {
+				continue
+			}
 
-				nodesMutex.Lock()
-				_, exists := ActiveNodes[receivedNode.DeviceID]
-				ActiveNodes[receivedNode.DeviceID] = receivedNode
-				nodesMutex.Unlock()
+			// Prosta walidacja:
+			if receivedNode.DeviceID == "" || receivedNode.DeviceType == "" {
+				continue
+			}
 
-				if !exists {
-					fmt.Printf("[VEXTRO RADAR] Węzeł '%s' wszedł do strefy LAN (IP: %s)\n", receivedNode.DeviceID, receivedNode.IP)
-				}
+			receivedNode.IP = src.IP.String()
+			receivedNode.LastSeen = time.Now().Unix()
+
+			nodesMutex.Lock()
+			_, exists := ActiveNodes[receivedNode.DeviceID]
+			ActiveNodes[receivedNode.DeviceID] = receivedNode
+			nodesMutex.Unlock()
+
+			if !exists {
+				fmt.Printf("[VEXTRO RADAR] Węzeł '%s' (%s) wszedł do strefy LAN (IP: %s)\n", receivedNode.DeviceID, receivedNode.DeviceType, receivedNode.IP)
 			}
 		}
 	}
 }
 
-// GetActiveNodesJSON zwraca listę aktywnych węzłów. Odcina te, od których nie było pulsu od ponad 15 sekund.
+// GetActiveNodesJSON zwraca listę aktywnych węzłów jako JSON (dla Wails UI)
 func GetActiveNodesJSON() string {
 	nodesMutex.RLock()
 	defer nodesMutex.RUnlock()
@@ -153,13 +197,11 @@ func GetActiveNodesJSON() string {
 	now := time.Now().Unix()
 
 	for _, node := range ActiveNodes {
-		// Timeout: 15 sekund. Jeśli węzeł zniknie z sieci, znika z radaru.
 		if now-node.LastSeen <= 15 {
 			nodeList = append(nodeList, node)
 		}
 	}
 
-	// Jeśli tablica jest pusta, upewniamy się, że zwrócimy [] zamiast null
 	if nodeList == nil {
 		nodeList = make([]NodeInfo, 0)
 	}
@@ -167,3 +209,73 @@ func GetActiveNodesJSON() string {
 	data, _ := json.Marshal(nodeList)
 	return string(data)
 }
+
+// GetActiveNodes zwraca wewnętrzną mapę [DeviceID] -> IP:Port (dla Daemon P2P TCP)
+func GetActiveNodes() map[string]string {
+	nodesMutex.RLock()
+	defer nodesMutex.RUnlock()
+
+	activeMap := make(map[string]string)
+	now := time.Now().Unix()
+
+	for id, node := range ActiveNodes {
+		if now-node.LastSeen <= 15 {
+			activeMap[id] = net.JoinHostPort(node.IP, node.Port)
+		}
+	}
+
+	return activeMap
+}
+
+type SavedDevice struct {
+	DeviceID   string `json:"device_id"`
+	DeviceType string `json:"device_type"`
+}
+
+// SaveDevice zapisuje urządzenie do książki adresowej w BadgerDB
+func SaveDevice(id, devType string) error {
+	return DB.Update(func(txn *badger.Txn) error {
+		key := []byte("saved_device_" + id)
+		data := []byte(devType)
+		return txn.Set(key, data)
+	})
+}
+
+// GetSavedDevices zwraca listę zapisanych urządzeń (jako JSON)
+func GetSavedDevicesJSON() string {
+	var devices []SavedDevice
+
+	DB.View(func(txn *badger.Txn) error {
+		opts := badger.DefaultIteratorOptions
+		opts.PrefetchValues = true
+		it := txn.NewIterator(opts)
+		defer it.Close()
+
+		prefix := []byte("saved_device_")
+		for it.Seek(prefix); it.ValidForPrefix(prefix); it.Next() {
+			item := it.Item()
+			key := item.Key()
+			err := item.Value(func(val []byte) error {
+				devID := strings.TrimPrefix(string(key), "saved_device_")
+				devType := string(val)
+				devices = append(devices, SavedDevice{
+					DeviceID:   devID,
+					DeviceType: devType,
+				})
+				return nil
+			})
+			if err != nil {
+				continue
+			}
+		}
+		return nil
+	})
+
+	if devices == nil {
+		devices = make([]SavedDevice, 0)
+	}
+
+	data, _ := json.Marshal(devices)
+	return string(data)
+}
+

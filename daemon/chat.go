@@ -2,6 +2,8 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
+	"net"
 	"os"
 	"strings"
 	"sync"
@@ -64,6 +66,15 @@ func GetChatHistory() string {
 		}
 	}
 
+	// Pakujemy przetworzoną historię w JSON
+	jsonBytes, err := json.Marshal(messages)
+	if err != nil {
+		return "[]"
+	}
+
+	return string(jsonBytes)
+}
+
 // BroadcastMessage przesyła wiadomość do wszystkich aktywnych węzłów w sieci LAN
 func BroadcastMessage(senderID, content string) {
 	nodes := GetActiveNodes() // Pobiera mapę węzłów z discovery.go
@@ -76,7 +87,6 @@ func BroadcastMessage(senderID, content string) {
 
 		go func(address string) {
 			// Próba połączenia z innym Daemonem (port 53535)
-			// Uwaga: adres z mDNS zawiera port discovery, musimy użyć portu Daemona
 			host, _, _ := net.SplitHostPort(address)
 			target := net.JoinHostPort(host, DefaultPort)
 
@@ -88,13 +98,4 @@ func BroadcastMessage(senderID, content string) {
 			conn.Write([]byte(payload))
 		}(addr)
 	}
-}
-
-	// Pakujemy przetworzoną historię w JSON, by ułatwić życie Frontendowi (R2)
-	jsonBytes, err := json.Marshal(messages)
-	if err != nil {
-		return "[]"
-	}
-
-	return string(jsonBytes)
 }

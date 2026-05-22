@@ -11,3 +11,84 @@
     @apply m-0 p-0 w-full h-full font-sans overflow-hidden select-none text-slate-800;
   }
 }
+
+@layer utilities {
+  .animate-rgb-cycle {
+    background: linear-gradient(
+      to right,
+      #ff0000,
+      #ff7f00,
+      #ffff00,
+      #00ff00,
+      #0000ff,
+      #8b00ff,
+      #ff0000
+    );
+    background-size: 200% auto;
+    color: transparent;
+    -webkit-background-clip: text;
+    background-clip: text;
+    animation: rgb-cycle 4s linear infinite;
+  }
+
+  @keyframes rgb-cycle {
+    0% { background-position: 0% center; }
+    100% { background-position: 200% center; }
+  }
+
+  .glass-card {
+    background: rgba(30, 30, 36, 0.4);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+
+  .toggle-switch {
+    position: relative;
+    display: inline-block;
+    width: 40px;
+    height: 22px;
+  }
+
+  .toggle-switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+  }
+
+  .slider {
+    position: absolute;
+    cursor: pointer;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: #333;
+    transition: .4s;
+    border-radius: 34px;
+  }
+
+  .slider:before {
+    position: absolute;
+    content: "";
+    height: 16px;
+    width: 16px;
+    left: 3px;
+    bottom: 3px;
+    background-color: white;
+    transition: .4s;
+    border-radius: 50%;
+  }
+
+  input:checked + .slider {
+    background-color: #00ffcc;
+  }
+
+  input:checked + .slider:before {
+    transform: translateX(18px);
+    background-color: #000;
+  }
+}

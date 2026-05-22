@@ -1,4 +1,5 @@
 package main
+
 import (
 	"fmt"
 	"os"
@@ -27,8 +28,10 @@ func InitDB() {
 
 	fmt.Printf("[VEXTRO CORE] Inicjalizacja BadgerDB w: %s\n", dbPath)
 
-	opts := badger.DefaultOptions(dbPath)
-	opts.Logger = nil 
+	// Inicjalizacja opcji i drastyczna redukcja zużycia pamięci dla środowiska Windows
+	opts := badger.DefaultOptions(dbPath).
+		WithLogger(nil).
+		WithValueLogFileSize(64 * 1024 * 1024) // Zmniejszenie rozmiaru pliku .vlog z 2 GB do 64 MB
 
 	db, err := badger.Open(opts)
 	if err != nil {

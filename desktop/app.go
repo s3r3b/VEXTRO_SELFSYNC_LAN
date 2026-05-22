@@ -28,7 +28,7 @@ func (a *App) startup(ctx context.Context) {
 func (a *App) GetSystemStatus() string {
 	conn, err := net.DialTimeout("tcp", "127.0.0.1:53535", 2*time.Second)
 	if err != nil {
-		return "DAEMON OFFLINE"
+		return `{"state":"DAEMON OFFLINE"}`
 	}
 	defer conn.Close()
 
@@ -37,7 +37,62 @@ func (a *App) GetSystemStatus() string {
 	buffer := make([]byte, 1024)
 	n, err := conn.Read(buffer)
 	if err != nil {
-		return "BŁĄD ODCZYTU IPC"
+		return `{"state":"BŁĄD ODCZYTU IPC"}`
+	}
+	return string(buffer[:n])
+}
+
+func (a *App) SetIdentity(name string, deviceType string) string {
+	conn, err := net.DialTimeout("tcp", "127.0.0.1:53535", 2*time.Second)
+	if err != nil {
+		return "ERROR_DIAL"
+	}
+	defer conn.Close()
+
+	payload := fmt.Sprintf("IPC_SET_DEVICE:%s|%s", name, deviceType)
+	conn.Write([]byte(payload))
+	
+	conn.SetReadDeadline(time.Now().Add(2 * time.Second))
+	buffer := make([]byte, 1024)
+	n, err := conn.Read(buffer)
+	if err != nil {
+		return "ERROR_READ"
+	}
+	return string(buffer[:n])
+}
+
+func (a *App) GetSavedDevices() string {
+	conn, err := net.DialTimeout("tcp", "127.0.0.1:53535", 2*time.Second)
+	if err != nil {
+		return "[]"
+	}
+	defer conn.Close()
+
+	conn.Write([]byte("IPC_GET_SAVED_DEVICES"))
+	conn.SetReadDeadline(time.Now().Add(2 * time.Second))
+	buffer := make([]byte, 8192)
+	n, err := conn.Read(buffer)
+	if err != nil {
+		return "[]"
+	}
+	return string(buffer[:n])
+}
+
+func (a *App) SaveDevice(id string, deviceType string) string {
+	conn, err := net.DialTimeout("tcp", "127.0.0.1:53535", 2*time.Second)
+	if err != nil {
+		return "ERROR_DIAL"
+	}
+	defer conn.Close()
+
+	payload := fmt.Sprintf("IPC_SAVE_DEVICE:%s|%s", id, deviceType)
+	conn.Write([]byte(payload))
+	
+	conn.SetReadDeadline(time.Now().Add(2 * time.Second))
+	buffer := make([]byte, 1024)
+	n, err := conn.Read(buffer)
+	if err != nil {
+		return "ERROR_READ"
 	}
 	return string(buffer[:n])
 }
