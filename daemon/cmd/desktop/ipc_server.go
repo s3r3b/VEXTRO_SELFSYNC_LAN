@@ -1,51 +1,25 @@
+//go:build !mobile
+
 package main
 
 import (
 	"encoding/json"
 	"fmt"
 	"net"
-	"os"
-	"os/signal"
 	"strings"
-	"syscall"
+
+	vd "vextro-daemon"
 )
 
-const (
-	DefaultPort = "53535"
-)
-
-func main() {
-	fmt.Println("[VEXTRO CORE] Uruchamianie sekwencji startowej...")
-
-	InitDB()
-	defer CloseDB()
-	InitDiscovery()
-	InitFileTransfer()
-
-	listener, err := net.Listen("tcp", ":"+DefaultPort)
-	if err != nil {
-		fmt.Printf("[FATAL] Nie można uruchomić nasłuchu na porcie %s: %v\n", DefaultPort, err)
-		os.Exit(1)
-	}
-	defer listener.Close()
-
-	fmt.Printf("[VEXTRO CORE] Nasłuch TCP (IPC/CHAT) aktywny na porcie %s. Daemon gotowy.\n", DefaultPort)
-
-	sigChan := make(chan os.Signal, 1)
-	signal.Notify(sigChan, syscall.SIGINT, syscall.SIGTERM)
-
-	go func() {
-		for {
-			conn, err := listener.Accept()
-			if err != nil {
-				continue
-			}
-			go handleConnection(conn)
+func StartIPCServer(listener net.Listener) {
+	fmt.Printf("[VEXTRO CORE] Nasłuch TCP (IPC/CHAT) aktywny na porcie 53535. Daemon gotowy.\n")
+	for {
+		conn, err := listener.Accept()
+		if err != nil {
+			continue
 		}
-	}()
-
-	<-sigChan
-	fmt.Println("\n[VEXTRO CORE] Otrzymano sygnał zamknięcia...")
+		go handleConnection(conn)
+	}
 }
 
 func handleConnection(conn net.Conn) {
@@ -60,9 +34,9 @@ func handleConnection(conn net.Conn) {
 
 	if cmd == "IPC_GET_STATUS" {
 		statusData := map[string]string{
-			"state": SystemState,
-			"id":    LocalDeviceID,
-			"type":  LocalDeviceType,
+			"state": vd.SystemState,
+			"id":    vd.LocalDeviceID,
+			"type":  vd.LocalDeviceType,
 		}
 		jsonData, _ := json.Marshal(statusData)
 		conn.Write(jsonData)
@@ -73,7 +47,7 @@ func handleConnection(conn net.Conn) {
 		data := strings.TrimPrefix(cmd, "IPC_SET_DEVICE:")
 		parts := strings.SplitN(data, "|", 2)
 		if len(parts) == 2 {
-			err := SetIdentity(parts[0], parts[1])
+			err := vd.SetIdentity(parts[0], parts[1])
 			if err != nil {
 				conn.Write([]byte("ERROR:" + err.Error()))
 			} else {
@@ -86,12 +60,12 @@ func handleConnection(conn net.Conn) {
 	}
 
 	if cmd == "IPC_GET_NODES" {
-		conn.Write([]byte(GetActiveNodesJSON()))
+		conn.Write([]byte(vd.GetActiveNodesJSON()))
 		return
 	}
 
 	if cmd == "IPC_GET_SAVED_DEVICES" {
-		conn.Write([]byte(GetSavedDevicesJSON()))
+		conn.Write([]byte(vd.GetSavedDevicesJSON()))
 		return
 	}
 
@@ -99,7 +73,7 @@ func handleConnection(conn net.Conn) {
 		data := strings.TrimPrefix(cmd, "IPC_SAVE_DEVICE:")
 		parts := strings.SplitN(data, "|", 2)
 		if len(parts) == 2 {
-			err := SaveDevice(parts[0], parts[1])
+			err := vd.SaveDevice(parts[0], parts[1])
 			if err != nil {
 				conn.Write([]byte("ERROR:" + err.Error()))
 			} else {
@@ -112,24 +86,24 @@ func handleConnection(conn net.Conn) {
 	}
 
 	if cmd == "IPC_GET_CHAT" {
-		conn.Write([]byte(GetChatHistory()))
+		conn.Write([]byte(vd.GetChatHistory()))
 		return
 	}
 
 	if strings.HasPrefix(cmd, "IPC_SEND_MSG:") {
 		msgContent := strings.TrimPrefix(cmd, "IPC_SEND_MSG:")
-		if SystemState != StateReady {
+		if vd.SystemState != vd.StateReady {
 			conn.Write([]byte("ERROR_NOT_READY"))
 			return
 		}
-		AppendChatMessage(LocalDeviceID, msgContent)
-		go BroadcastMessage(LocalDeviceID, msgContent)
+		vd.AppendChatMessage(vd.LocalDeviceID, msgContent)
+		go vd.BroadcastMessage(vd.LocalDeviceID, msgContent)
 		conn.Write([]byte("OK"))
 		return
 	}
 
 	if strings.HasPrefix(cmd, "IPC_SEND_FILE:") {
-		if SystemState != StateReady {
+		if vd.SystemState != vd.StateReady {
 			conn.Write([]byte("ERROR_NOT_READY"))
 			return
 		}
@@ -137,7 +111,7 @@ func handleConnection(conn net.Conn) {
 		parts := strings.SplitN(data, "|", 2)
 		if len(parts) == 2 {
 			go func() {
-				err := SendFileToNode(parts[0], parts[1])
+				err := vd.SendFileToNode(parts[0], parts[1])
 				if err != nil {
 					fmt.Printf("[VEXTRO CORE] Błąd transferu: %v\n", err)
 				}
@@ -150,7 +124,7 @@ func handleConnection(conn net.Conn) {
 	}
 
 	if cmd == "IPC_GET_THEME" {
-		settings, err := GetThemeSettings()
+		settings, err := vd.GetThemeSettings()
 		if err != nil {
 			conn.Write([]byte(`{"themeMode":"static-minimal"}`))
 			return
@@ -162,7 +136,7 @@ func handleConnection(conn net.Conn) {
 
 	if strings.HasPrefix(cmd, "IPC_SET_THEME:") {
 		themeMode := strings.TrimPrefix(cmd, "IPC_SET_THEME:")
-		err := SaveThemeSettings(themeMode)
+		err := vd.SaveThemeSettings(themeMode)
 		if err != nil {
 			conn.Write([]byte("ERROR:" + err.Error()))
 		} else {
@@ -171,14 +145,12 @@ func handleConnection(conn net.Conn) {
 		return
 	}
 
-	// [ZMODYFIKOWANE] Odbieranie P2P - dodano powiadomienie
 	if strings.HasPrefix(cmd, "P2P_RELAY_MSG:") {
 		data := strings.TrimPrefix(cmd, "P2P_RELAY_MSG:")
 		parts := strings.SplitN(data, "|", 2)
 		if len(parts) == 2 {
-			AppendChatMessage(parts[0], parts[1])
-			// Wyświetlamy powiadomienie o nowej wiadomości
-			NotifyUser("VEXTRO: Nowa wiadomość w LAN", fmt.Sprintf("Od %s: %s", parts[0], parts[1]))
+			vd.AppendChatMessage(parts[0], parts[1])
+			vd.NotifyUser("VEXTRO: Nowa wiadomość w LAN", fmt.Sprintf("Od %s: %s", parts[0], parts[1]))
 		}
 		return
 	}
@@ -186,7 +158,6 @@ func handleConnection(conn net.Conn) {
 	if cmd == "IPC_SHUTDOWN" {
 		fmt.Println("[VEXTRO CORE] Otrzymano krytyczny sygnał IPC_SHUTDOWN z zasobnika. Zamykanie...")
 		conn.Write([]byte("SHUTTING_DOWN"))
-		os.Exit(0)
 		return
 	}
 

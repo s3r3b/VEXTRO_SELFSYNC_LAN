@@ -1,4 +1,4 @@
-package main
+package vextrodaemon
 
 import (
 	"fmt"
@@ -10,39 +10,50 @@ import (
 
 var DB *badger.DB
 
-func InitDB() {
-	// Pobranie ścieżki do katalogu domowego
-	homeDir, err := os.UserHomeDir()
-	if err != nil {
-		fmt.Printf("[FATAL] Nie można zlokalizować katalogu domowego: %v\n", err)
-		os.Exit(1)
+// initDB inicjalizuje BadgerDB pod wskazaną ścieżką.
+// Gdy path == "" — wyznacza katalog domyślny desktop:
+//
+//	~/Documents/VEXTRO_SELFsynclan/db
+func initDB(path string) error {
+	dbPath := path
+	if dbPath == "" {
+		homeDir, err := os.UserHomeDir()
+		if err != nil {
+			return fmt.Errorf("nie można zlokalizować katalogu domowego: %w", err)
+		}
+		dbPath = filepath.Join(homeDir, "Documents", "VEXTRO_SELFsynclan", "db")
 	}
 
-	// Konstrukcja ścieżki: ~/Documents/VEXTRO_SELFsynclan/db
-	dbPath := filepath.Join(homeDir, "Documents", "VEXTRO_SELFsynclan", "db")
-
 	if err := os.MkdirAll(dbPath, 0755); err != nil {
-		fmt.Printf("[FATAL] Nie można utworzyć katalogu bazy danych: %v\n", err)
-		os.Exit(1)
+		return fmt.Errorf("nie można utworzyć katalogu bazy danych (%s): %w", dbPath, err)
 	}
 
 	fmt.Printf("[VEXTRO CORE] Inicjalizacja BadgerDB w: %s\n", dbPath)
 
-	// Inicjalizacja opcji i drastyczna redukcja zużycia pamięci dla środowiska Windows
 	opts := badger.DefaultOptions(dbPath).
 		WithLogger(nil).
-		WithValueLogFileSize(64 * 1024 * 1024) // Zmniejszenie rozmiaru pliku .vlog z 2 GB do 64 MB
+		WithValueLogFileSize(64 * 1024 * 1024) // 64 MB zamiast domyślnych 2 GB
 
 	db, err := badger.Open(opts)
 	if err != nil {
-		fmt.Printf("[FATAL] Błąd otwierania BadgerDB: %v\n", err)
-		os.Exit(1)
+		return fmt.Errorf("błąd otwierania BadgerDB: %w", err)
 	}
 
 	DB = db
 	fmt.Println("[VEXTRO CORE] Silnik BadgerDB I/O w pełni operacyjny.")
+	return nil
 }
 
+// InitDB to publiczny wrapper zachowujący kompatybilność z desktop buildem.
+// Wywołuje initDB z pustą ścieżką — db.go sam wyznacza katalog domyślny.
+func InitDB() {
+	if err := initDB(""); err != nil {
+		fmt.Printf("[FATAL] %v\n", err)
+		os.Exit(1)
+	}
+}
+
+// CloseDB bezpiecznie zamyka połączenie z BadgerDB.
 func CloseDB() {
 	if DB != nil {
 		fmt.Println("[VEXTRO CORE] Zamykanie strumieni BadgerDB...")

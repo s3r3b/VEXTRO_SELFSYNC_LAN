@@ -20,7 +20,9 @@ func RunTray(app *App) {
 }
 
 func onReady(app *App) {
-	systray.SetIcon(iconData)
+	if len(iconData) > 0 {
+		systray.SetIcon(iconData)
+	}
 	systray.SetTitle("VEXTRO")
 	systray.SetTooltip("VEXTRO LAN - Nasłuch aktywny")
 

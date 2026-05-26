@@ -1,4 +1,4 @@
-package main
+package vextrodaemon
 
 import (
 	"encoding/json"
@@ -11,6 +11,7 @@ import (
 	badger "github.com/dgraph-io/badger/v4"
 )
 
+const DefaultPort = "53535"
 const mDNSIPv4 = "224.0.0.251:5353"
 
 const (

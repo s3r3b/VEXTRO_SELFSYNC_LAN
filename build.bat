@@ -12,7 +12,7 @@ echo [1/3] Budowanie VEXTRO Daemon (Backend Core)...
 cd daemon
 :: Flaga -H windowsgui ukrywa czarne okno konsoli w gotowym pliku .exe
 :: Flagi -s -w zmniejszaja wage pliku (usuwaja tablice symboli)
-go build -ldflags="-H windowsgui -s -w" -o ../release/vextro_daemon.exe
+go build -ldflags="-H windowsgui -s -w" -o ../release/vextro_daemon.exe ./cmd/desktop
 cd ..
 
 echo.

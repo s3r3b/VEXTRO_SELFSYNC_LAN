@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net"
 	"time"
@@ -57,7 +56,7 @@ func (a *App) SetIdentity(name string, deviceType string) string {
 
 	payload := fmt.Sprintf("IPC_SET_DEVICE:%s|%s", name, deviceType)
 	conn.Write([]byte(payload))
-	
+
 	conn.SetReadDeadline(time.Now().Add(2 * time.Second))
 	buffer := make([]byte, 1024)
 	n, err := conn.Read(buffer)
@@ -93,7 +92,7 @@ func (a *App) SaveDevice(id string, deviceType string) string {
 
 	payload := fmt.Sprintf("IPC_SAVE_DEVICE:%s|%s", id, deviceType)
 	conn.Write([]byte(payload))
-	
+
 	conn.SetReadDeadline(time.Now().Add(2 * time.Second))
 	buffer := make([]byte, 1024)
 	n, err := conn.Read(buffer)
@@ -156,7 +155,6 @@ func (a *App) SendChatMessage(message string) string {
 	return string(buffer[:n])
 }
 
-// [NOWE] SelectAndSendFile - Otwiera natywne okno, pobiera ścieżkę i zleca transfer
 func (a *App) SelectAndSendFile(targetID string) string {
 	filePath, err := runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
 		Title: "Wybierz plik do wysłania przez LAN",
