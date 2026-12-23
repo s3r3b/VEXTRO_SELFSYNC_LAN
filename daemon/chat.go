@@ -79,13 +79,22 @@ func GetChatHistory() string {
 func BroadcastMessage(senderID, content string) {
 	nodes := GetActiveNodes() // Pobiera mapę węzłów z discovery.go
 	payload := fmt.Sprintf("P2P_RELAY_MSG:%s|%s|%s", LocalUUID, senderID, content)
+	legacyPayload := fmt.Sprintf("P2P_RELAY_MSG:%s|%s", senderID, content)
 
 	for id, addr := range nodes {
-		if id == LocalUUID || !IsTrusted(id) {
+		legacy := strings.HasPrefix(id, "legacy:")
+		if id == LocalUUID || (!legacy && !IsTrusted(id)) {
 			continue
 		}
+		if legacy && !IsSavedByName(strings.TrimPrefix(id, "legacy:")) {
+			continue
+		}
+		msg := payload
+		if legacy {
+			msg = legacyPayload
+		}
 
-		go func(address string) {
+		go func(address, msg string) {
 			// Próba połączenia z innym Daemonem (port 53535)
 			host, _, _ := net.SplitHostPort(address)
 			target := net.JoinHostPort(host, DefaultPort)
@@ -95,7 +104,7 @@ func BroadcastMessage(senderID, content string) {
 				return
 			}
 			defer conn.Close()
-			conn.Write([]byte(payload))
-		}(addr)
+			conn.Write([]byte(msg))
+		}(addr, msg)
 	}
 }
