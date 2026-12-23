@@ -173,7 +173,14 @@ func startMDNSListener() {
 			}
 
 			// Prosta walidacja:
-			if receivedNode.UUID == "" || receivedNode.DeviceID == "" || receivedNode.DeviceType == "" {
+			if receivedNode.DeviceID == "" || receivedNode.DeviceType == "" {
+				continue
+			}
+			if receivedNode.UUID == "" {
+				// Legacy daemon (pre-UUID): keep it visible, keyed by name.
+				receivedNode.UUID = "legacy:" + receivedNode.DeviceID
+			}
+			if false {
 				continue
 			}
 

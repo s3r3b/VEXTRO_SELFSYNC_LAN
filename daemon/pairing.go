@@ -155,3 +155,14 @@ func RequestPairing(targetUUID, code string) error {
 	}
 	return SaveTrustedDevice(parts[0], sanitizeChatField(parts[1]), parts[2])
 }
+
+// IsSavedByName reports whether a legacy (pre-UUID) device name is in the
+// address book. Legacy chat is accepted only from saved names: a temporary
+// compatibility bridge, weaker than pairing, removed once all devices update.
+func IsSavedByName(name string) bool {
+	err := DB.View(func(txn *badger.Txn) error {
+		_, err := txn.Get([]byte("saved_device_" + name))
+		return err
+	})
+	return err == nil
+}
