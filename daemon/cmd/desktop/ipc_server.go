@@ -12,7 +12,7 @@ import (
 )
 
 func StartIPCServer(listener net.Listener) {
-	fmt.Printf("[VEXTRO CORE] Nasłuch TCP (IPC/CHAT) aktywny na porcie 53535. Daemon gotowy.\n")
+	fmt.Printf("[VEXTRO CORE] Nasłuch IPC aktywny na 127.0.0.1:53537. Daemon gotowy.\n")
 	for {
 		conn, err := listener.Accept()
 		if err != nil {
@@ -141,16 +141,6 @@ func handleConnection(conn net.Conn) {
 			conn.Write([]byte("ERROR:" + err.Error()))
 		} else {
 			conn.Write([]byte("OK"))
-		}
-		return
-	}
-
-	if strings.HasPrefix(cmd, "P2P_RELAY_MSG:") {
-		data := strings.TrimPrefix(cmd, "P2P_RELAY_MSG:")
-		parts := strings.SplitN(data, "|", 2)
-		if len(parts) == 2 {
-			vd.AppendChatMessage(parts[0], parts[1])
-			vd.NotifyUser("VEXTRO: Nowa wiadomość w LAN", fmt.Sprintf("Od %s: %s", parts[0], parts[1]))
 		}
 		return
 	}

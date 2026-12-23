@@ -16,11 +16,12 @@ func main() {
 	vd.InitDB()
 	defer vd.CloseDB()
 	vd.InitDiscovery()
+	vd.InitChatListener()
 	vd.InitFileTransfer()
 
-	listener, err := net.Listen("tcp", ":53535") // DefaultPort hardcoded for simplicity
+	listener, err := net.Listen("tcp", "127.0.0.1:53537") // IPC: localhost only, never LAN
 	if err != nil {
-		fmt.Printf("[FATAL] Nie można uruchomić nasłuchu na porcie 53535: %v\n", err)
+		fmt.Printf("[FATAL] Nie można uruchomić nasłuchu IPC na 127.0.0.1:53537: %v\n", err)
 		os.Exit(1)
 	}
 	defer listener.Close()

@@ -15,6 +15,7 @@ func MobileInit(appDataPath string) error {
 		return fmt.Errorf("mobile init db: %w", err)
 	}
 	InitDiscovery()
+	InitChatListener()
 	InitFileTransfer()
 	return nil
 }

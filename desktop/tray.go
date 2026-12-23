@@ -40,7 +40,7 @@ func onReady(app *App) {
 				}
 			case <-mQuit.ClickedCh:
 				// 1. ZABIJ DAEMONA (Wysłanie komendy na TCP)
-				conn, err := net.Dial("tcp", "127.0.0.1:53535")
+				conn, err := net.Dial("tcp", "127.0.0.1:53537")
 				if err == nil {
 					conn.Write([]byte("IPC_SHUTDOWN"))
 					conn.Close()

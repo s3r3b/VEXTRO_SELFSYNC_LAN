@@ -31,7 +31,7 @@ func (a *App) startup(ctx context.Context) {
 }
 
 func (a *App) GetSystemStatus() string {
-	conn, err := net.DialTimeout("tcp", "127.0.0.1:53535", 2*time.Second)
+	conn, err := net.DialTimeout("tcp", "127.0.0.1:53537", 2*time.Second)
 	if err != nil {
 		return `{"state":"DAEMON OFFLINE"}`
 	}
@@ -48,7 +48,7 @@ func (a *App) GetSystemStatus() string {
 }
 
 func (a *App) SetIdentity(name string, deviceType string) string {
-	conn, err := net.DialTimeout("tcp", "127.0.0.1:53535", 2*time.Second)
+	conn, err := net.DialTimeout("tcp", "127.0.0.1:53537", 2*time.Second)
 	if err != nil {
 		return "ERROR_DIAL"
 	}
@@ -67,7 +67,7 @@ func (a *App) SetIdentity(name string, deviceType string) string {
 }
 
 func (a *App) GetSavedDevices() string {
-	conn, err := net.DialTimeout("tcp", "127.0.0.1:53535", 2*time.Second)
+	conn, err := net.DialTimeout("tcp", "127.0.0.1:53537", 2*time.Second)
 	if err != nil {
 		return "[]"
 	}
@@ -84,7 +84,7 @@ func (a *App) GetSavedDevices() string {
 }
 
 func (a *App) SaveDevice(id string, deviceType string) string {
-	conn, err := net.DialTimeout("tcp", "127.0.0.1:53535", 2*time.Second)
+	conn, err := net.DialTimeout("tcp", "127.0.0.1:53537", 2*time.Second)
 	if err != nil {
 		return "ERROR_DIAL"
 	}
@@ -103,7 +103,7 @@ func (a *App) SaveDevice(id string, deviceType string) string {
 }
 
 func (a *App) GetActiveNodes() string {
-	conn, err := net.DialTimeout("tcp", "127.0.0.1:53535", 2*time.Second)
+	conn, err := net.DialTimeout("tcp", "127.0.0.1:53537", 2*time.Second)
 	if err != nil {
 		return "{}"
 	}
@@ -120,7 +120,7 @@ func (a *App) GetActiveNodes() string {
 }
 
 func (a *App) GetChatHistory() string {
-	conn, err := net.DialTimeout("tcp", "127.0.0.1:53535", 2*time.Second)
+	conn, err := net.DialTimeout("tcp", "127.0.0.1:53537", 2*time.Second)
 	if err != nil {
 		return "[]"
 	}
@@ -137,7 +137,7 @@ func (a *App) GetChatHistory() string {
 }
 
 func (a *App) SendChatMessage(message string) string {
-	conn, err := net.DialTimeout("tcp", "127.0.0.1:53535", 2*time.Second)
+	conn, err := net.DialTimeout("tcp", "127.0.0.1:53537", 2*time.Second)
 	if err != nil {
 		return "ERROR_DIAL"
 	}
@@ -164,7 +164,7 @@ func (a *App) SelectAndSendFile(targetID string) string {
 		return "CANCELLED"
 	}
 
-	conn, err := net.DialTimeout("tcp", "127.0.0.1:53535", 2*time.Second)
+	conn, err := net.DialTimeout("tcp", "127.0.0.1:53537", 2*time.Second)
 	if err != nil {
 		return "ERROR_DIAL"
 	}
@@ -183,7 +183,7 @@ func (a *App) SelectAndSendFile(targetID string) string {
 }
 
 func (a *App) GetThemeSettings() string {
-	conn, err := net.DialTimeout("tcp", "127.0.0.1:53535", 2*time.Second)
+	conn, err := net.DialTimeout("tcp", "127.0.0.1:53537", 2*time.Second)
 	if err != nil {
 		return `{"themeMode":"static-minimal"}`
 	}
@@ -200,7 +200,7 @@ func (a *App) GetThemeSettings() string {
 }
 
 func (a *App) SaveThemeSettings(themeMode string) string {
-	conn, err := net.DialTimeout("tcp", "127.0.0.1:53535", 2*time.Second)
+	conn, err := net.DialTimeout("tcp", "127.0.0.1:53537", 2*time.Second)
 	if err != nil {
 		return "ERROR_DIAL"
 	}

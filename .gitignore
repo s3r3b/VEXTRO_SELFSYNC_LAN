@@ -10,3 +10,10 @@ npm-debug.log*
 dist/
 build/
 .env
+# Binaries / build artifacts
+*.exe
+*.aar
+*.jar
+vextro_downloads/
+shared_chat.txt
+debug.keystore
