@@ -45,8 +45,9 @@ export default function App() {
   useEffect(() => {
     const initApp = async () => {
       try {
-        // Zgodnie z roadmapą, `mobileInit` z appDataPath. Tutaj używamy RN.
-        // Konfiguracja i check statusu:
+        // Daemon MUST be initialized before any other call: getStatus on a
+        // nil BadgerDB panics in Go and kills the app (setup crash bug).
+        await DaemonBridge.init('');
         const status = await DaemonBridge.getStatus();
         if (status.state === 'READY') {
           setIsReady(true);
@@ -59,7 +60,6 @@ export default function App() {
       }
     };
     
-    // In production we would call DaemonBridge.init(...) first in index.js, but let's assume it's done.
     initApp();
   }, []);
 

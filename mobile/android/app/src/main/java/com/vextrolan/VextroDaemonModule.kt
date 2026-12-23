@@ -16,22 +16,34 @@ class VextroDaemonModule(private val reactContext: ReactApplicationContext) : Re
         return "VextroDaemon"
     }
 
+    @Volatile
+    private var initialized = false
+
     @ReactMethod
     fun init(appDataPath: String, promise: Promise) {
-        try {
-            val wifiManager = reactContext.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
-            multicastLock = wifiManager.createMulticastLock("vextroMulticastLock")
-            multicastLock?.setReferenceCounted(true)
-            multicastLock?.acquire()
-
-            // Setup DB, Discovery, FileTransfer
-            Vextrodaemon.initDB()
-            Vextrodaemon.initDiscovery()
-            Vextrodaemon.initFileTransfer()
+        if (initialized) {
             promise.resolve(null)
-        } catch (e: Exception) {
-            promise.reject("INIT_ERROR", e)
+            return
         }
+        // BadgerDB open + listeners must not block the RN native-modules
+        // thread, and initDB() (desktop path ~/Documents) is wrong on
+        // Android: mobileInit takes the app-private files dir.
+        Thread {
+            try {
+                val wifiManager = reactContext.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+                multicastLock = wifiManager.createMulticastLock("vextroMulticastLock")
+                multicastLock?.setReferenceCounted(false)
+                if (multicastLock?.isHeld != true) multicastLock?.acquire()
+
+                val path = if (appDataPath.isNotEmpty()) appDataPath
+                    else reactContext.applicationContext.filesDir.absolutePath
+                Vextrodaemon.mobileInit(path)
+                initialized = true
+                promise.resolve(null)
+            } catch (e: Throwable) {
+                promise.reject("INIT_ERROR", e)
+            }
+        }.start()
     }
 
     @ReactMethod
