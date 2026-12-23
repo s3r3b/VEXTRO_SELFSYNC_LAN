@@ -46,15 +46,19 @@ func handleChatConnection(conn net.Conn) {
 		return
 	}
 	cmd := strings.TrimSpace(string(data))
-	if !strings.HasPrefix(cmd, "P2P_RELAY_MSG:") {
-		return // LAN port speaks chat only; IPC commands are rejected here.
-	}
-	parts := strings.SplitN(strings.TrimPrefix(cmd, "P2P_RELAY_MSG:"), "|", 2)
-	if len(parts) != 2 || parts[0] == "" || parts[1] == "" {
+	if strings.HasPrefix(cmd, "PAIR_REQUEST:") {
+		handlePairRequest(conn, strings.TrimPrefix(cmd, "PAIR_REQUEST:"))
 		return
 	}
-	sender := sanitizeChatField(parts[0])
-	content := sanitizeChatField(parts[1])
+	if !strings.HasPrefix(cmd, "P2P_RELAY_MSG:") {
+		return // LAN port speaks chat + pairing only; IPC is rejected here.
+	}
+	parts := strings.SplitN(strings.TrimPrefix(cmd, "P2P_RELAY_MSG:"), "|", 3)
+	if len(parts) != 3 || !IsTrusted(parts[0]) {
+		return // unpaired devices cannot send chat
+	}
+	sender := sanitizeChatField(parts[1])
+	content := sanitizeChatField(parts[2])
 	if err := AppendChatMessage(sender, content); err != nil {
 		fmt.Printf("[VEXTRO CHAT] Błąd zapisu wiadomości: %v\n", err)
 		return

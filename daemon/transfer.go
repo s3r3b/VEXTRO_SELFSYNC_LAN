@@ -51,7 +51,13 @@ func handleIncomingFile(conn net.Conn) {
 		return
 	}
 
-	fileName := strings.TrimPrefix(header, "FILE_OFFER:")
+	offer := strings.TrimPrefix(header, "FILE_OFFER:")
+	offerParts := strings.SplitN(offer, "|", 2)
+	if len(offerParts) != 2 || !IsTrusted(offerParts[0]) {
+		conn.Write([]byte("ERROR: Unpaired device"))
+		return
+	}
+	fileName := offerParts[1]
 	safeFileName := filepath.Base(fileName)
 	savePath := filepath.Join(DownloadDir, safeFileName)
 
@@ -98,7 +104,7 @@ func SendFileToNode(targetID, filePath string) error {
 	defer conn.Close()
 
 	fileName := filepath.Base(filePath)
-	header := fmt.Sprintf("FILE_OFFER:%s", fileName)
+	header := fmt.Sprintf("FILE_OFFER:%s|%s", LocalUUID, fileName)
 	conn.Write([]byte(header))
 
 	ackBuf := make([]byte, 32)

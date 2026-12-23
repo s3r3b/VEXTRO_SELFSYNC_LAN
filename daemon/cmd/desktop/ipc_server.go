@@ -35,6 +35,7 @@ func handleConnection(conn net.Conn) {
 	if cmd == "IPC_GET_STATUS" {
 		statusData := map[string]string{
 			"state": vd.SystemState,
+			"uuid":  vd.LocalUUID,
 			"id":    vd.LocalDeviceID,
 			"type":  vd.LocalDeviceType,
 		}
@@ -138,6 +139,39 @@ func handleConnection(conn net.Conn) {
 		themeMode := strings.TrimPrefix(cmd, "IPC_SET_THEME:")
 		err := vd.SaveThemeSettings(themeMode)
 		if err != nil {
+			conn.Write([]byte("ERROR:" + err.Error()))
+		} else {
+			conn.Write([]byte("OK"))
+		}
+		return
+	}
+
+	if cmd == "IPC_PAIR_CODE" {
+		conn.Write([]byte(vd.GeneratePairingCode()))
+		return
+	}
+
+	if strings.HasPrefix(cmd, "IPC_PAIR_REQUEST:") {
+		parts := strings.SplitN(strings.TrimPrefix(cmd, "IPC_PAIR_REQUEST:"), "|", 2)
+		if len(parts) == 2 {
+			if err := vd.RequestPairing(parts[0], parts[1]); err != nil {
+				conn.Write([]byte("ERROR:" + err.Error()))
+			} else {
+				conn.Write([]byte("OK"))
+			}
+		} else {
+			conn.Write([]byte("ERROR_MALFORMED"))
+		}
+		return
+	}
+
+	if cmd == "IPC_GET_TRUSTED" {
+		conn.Write([]byte(vd.GetTrustedDevicesJSON()))
+		return
+	}
+
+	if cmd == "IPC_RESET_IDENTITY" {
+		if err := vd.ResetIdentity(); err != nil {
 			conn.Write([]byte("ERROR:" + err.Error()))
 		} else {
 			conn.Write([]byte("OK"))

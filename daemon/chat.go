@@ -78,10 +78,10 @@ func GetChatHistory() string {
 // BroadcastMessage przesyła wiadomość do wszystkich aktywnych węzłów w sieci LAN
 func BroadcastMessage(senderID, content string) {
 	nodes := GetActiveNodes() // Pobiera mapę węzłów z discovery.go
-	payload := fmt.Sprintf("P2P_RELAY_MSG:%s|%s", senderID, content)
+	payload := fmt.Sprintf("P2P_RELAY_MSG:%s|%s|%s", LocalUUID, senderID, content)
 
 	for id, addr := range nodes {
-		if id == LocalDeviceID {
+		if id == LocalUUID || !IsTrusted(id) {
 			continue
 		}
 

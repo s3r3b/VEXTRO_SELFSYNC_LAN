@@ -26,6 +26,7 @@ func MobileInit(appDataPath string) error {
 func MobileGetStatus() string {
 	data := map[string]string{
 		"state": SystemState,
+		"uuid":  LocalUUID,
 		"id":    LocalDeviceID,
 		"type":  LocalDeviceType,
 	}
@@ -113,4 +114,26 @@ func MobileSaveDevice(id string, devType string) string {
 // MobileGetSavedDevices zwraca zapisane urządzenia jako JSON.
 func MobileGetSavedDevices() string {
 	return GetSavedDevicesJSON()
+}
+
+// MobileGeneratePairingCode zwraca 6-cyfrowy kod parowania (5 min, jednorazowy).
+func MobileGeneratePairingCode() string { return GeneratePairingCode() }
+
+// MobileRequestPairing paruje z węzłem o danym UUID używając kodu z jego ekranu.
+func MobileRequestPairing(targetUUID, code string) string {
+	if err := RequestPairing(targetUUID, code); err != nil {
+		return "ERROR:" + err.Error()
+	}
+	return "OK"
+}
+
+// MobileGetTrustedDevices zwraca sparowane urządzenia jako JSON.
+func MobileGetTrustedDevices() string { return GetTrustedDevicesJSON() }
+
+// MobileResetIdentity czyści nazwę/typ (UUID i parowania zostają).
+func MobileResetIdentity() string {
+	if err := ResetIdentity(); err != nil {
+		return "ERROR:" + err.Error()
+	}
+	return "OK"
 }

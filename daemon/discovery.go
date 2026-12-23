@@ -20,7 +20,8 @@ const (
 )
 
 type NodeInfo struct {
-	DeviceID   string `json:"device_id"`   // To jest teraz "Nazwa" urządzenia
+	UUID       string `json:"uuid"`        // Stabilna tożsamość urządzenia
+	DeviceID   string `json:"device_id"`   // Nazwa wyświetlana (etykieta)
 	DeviceType string `json:"device_type"` // Wymagany typ np. pc-windows
 	Status     string `json:"status"`
 	Port       string `json:"port"`
@@ -38,6 +39,7 @@ var (
 
 // InitDiscovery inicjalizuje identyfikację urządzenia i uruchamia usługi mDNS w tle
 func InitDiscovery() {
+	ensureUUID()
 	InitIdentity()
 
 	go startMDNSListener()
@@ -122,6 +124,7 @@ func startMDNSBroadcaster() {
 	for {
 		if SystemState == StateReady {
 			info := NodeInfo{
+				UUID:       LocalUUID,
 				DeviceID:   LocalDeviceID,
 				DeviceType: LocalDeviceType,
 				Status:     "online",
@@ -165,12 +168,12 @@ func startMDNSListener() {
 			// Możemy odbierać od innych niezależnie od tego, czy my jesteśmy READY, 
 			// ale lepiej zignorować jeśli to my sami wysłaliśmy (porównanie ID jest wystarczające, 
 			// ale co jeśli nie mamy jeszcze ID?)
-			if SystemState == StateReady && receivedNode.DeviceID == LocalDeviceID {
+			if receivedNode.UUID != "" && receivedNode.UUID == LocalUUID {
 				continue
 			}
 
 			// Prosta walidacja:
-			if receivedNode.DeviceID == "" || receivedNode.DeviceType == "" {
+			if receivedNode.UUID == "" || receivedNode.DeviceID == "" || receivedNode.DeviceType == "" {
 				continue
 			}
 
@@ -178,8 +181,8 @@ func startMDNSListener() {
 			receivedNode.LastSeen = time.Now().Unix()
 
 			nodesMutex.Lock()
-			_, exists := ActiveNodes[receivedNode.DeviceID]
-			ActiveNodes[receivedNode.DeviceID] = receivedNode
+			_, exists := ActiveNodes[receivedNode.UUID]
+			ActiveNodes[receivedNode.UUID] = receivedNode
 			nodesMutex.Unlock()
 
 			if !exists {
